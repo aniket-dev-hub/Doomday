@@ -1,6 +1,7 @@
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 ctx.imageSmoothingEnabled = false;
+
 const scoreEl = document.getElementById("score");
 const waveEl = document.getElementById("wave");
 const healthEl = document.getElementById("health");
@@ -15,7 +16,7 @@ function loadImg(src) {
     return img;
 }
 
-const f4ShipImg = loadImg("assets/4d.png.png");
+const f4ShipImg = loadImg("assets/4d.png");
 const spaceBgImg = loadImg("assets/Mini Pixel Pack 3/Space_BG (2 frames) (64 x 64).png");
 const playerLaserImg = loadImg("assets/Mini Pixel Pack 3/Projectiles/Player_beam (16 x 16).png");
 const enemyLaserImg = loadImg("assets/Mini Pixel Pack 3/Projectiles/Enemy_projectile (16 x 16).png");
@@ -42,23 +43,23 @@ const player = {
     health: 100,
     cooldown: 0
 };
+
 let playerBullets = [];
 let enemyBullets = [];
 let enemies = [];
 let explosions = [];
 let spawnTimer = 0;
 
-window.addEventListener("Keydown", (e) => {
+window.addEventListener("keydown", (e) => {
     keys[e.code] = true;
-    if (e.com === "Space") e.preventDefault();
+    if (e.code === "Space") e.preventDefault();
 });
 
-windows.addEvnetListener("keyup", (e) => {
+window.addEventListener("keyup", (e) => {
     keys[e.code] = false;
-})
+});
 
 startBtn.addEventListener("click", () => {
-
     score = 0;
     wave = 1;
     player.health = 100;
@@ -79,8 +80,9 @@ function updateHud() {
     waveEl.textContent = wave;
     healthEl.textContent = Math.max(0, player.health) + "%";
 }
+
 function spawnDoombot() {
-    const sprite = doombotSprite[Math.floor(Math.random() * doombotSprites.length)];
+    const sprite = doombotSprites[Math.floor(Math.random() * doombotSprites.length)];
     enemies.push({
         x: Math.random() * (canvas.width - 56) + 8,
         y: -50,
