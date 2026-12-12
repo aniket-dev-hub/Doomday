@@ -14,6 +14,10 @@ Custom Fantasticar-4 pixel sprite (`assets/4d.png`) and scrolling cosmic starfie
 The Audio was taken form the https://opengameart.org/content/heroic-demise-hero-theme (Heroic Demise - (Hero Theme))
 Custom arcade typography using the `Roguepunk` font
 
+Developed in -
+
+HTML,javascript,css casue before i was making it in node.js , react but that was i bit complex for me so i created in it only
+
 Credits & Assets
 
 The Player Ship assest was designed by me in MS-Paint
