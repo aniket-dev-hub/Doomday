@@ -2,21 +2,21 @@ const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
 const scoreEl = document.getElementById("score");
-const waveEl = document.getElementById("wave")
+const waveEl = document.getElementById("wave");
 const healthEl = document.getElementById("health");
-const overlay = document.getElementById("overlag");
+const overlay = document.getElementById("overlay");
 const titleEl = document.getElementById("title");
 const subtitleEl = document.getElementById("subtitle");
 const startBtn = document.getElementById("startBtn");
 const audioToggle = document.getElementById("audioToggle");
 const audioStateEl = document.getElementById("audioState");
 
-function loadSprite(path) {
+function loadSprite(paths) {
     const img = new Image();
     let index = 0;
     img.onerror = () => {
         index++;
-        if (index < path.length) {
+        if (index < paths.length) {
             img.src = paths[index];
         }
     };
@@ -27,13 +27,11 @@ function loadSprite(path) {
 const f4ShipImg = loadSprite(["assets/4d.png"]);
 const spaceBgImg = loadSprite([
     "assets/Mini Pixel Pack 3/Space_BG (2 frames) (64 x 64).png"
-])
-
-const enemySprite = [
+]);
+const enemySprites = [
     loadSprite(["assets/Mini Pixel Pack 3/Enemies/Alan (16 x 16).png"]),
     loadSprite(["assets/Mini Pixel Pack 3/Enemies/Bon_Bon (16 x 16).png"]),
     loadSprite(["assets/Mini Pixel Pack 3/Enemies/Lips (16 x 16).png"])
-
 ];
 const playerLaserImg = loadSprite([
     "assets/Mini Pixel Pack 3/Projectiles/Player_beam (16 x 16).png",
@@ -47,6 +45,7 @@ const explosionImg = loadSprite([
     "assets/Mini Pixel Pack 3/Effects/Explosion (16 x 16).png",
     "assets/Mini Pixel Pack 3/Explosion (16 x 16).png"
 ]);
+
 let audioCtx = null;
 let isMuted = false;
 let musicTimer = null;
@@ -78,7 +77,7 @@ function initAudio() {
 function playTone(freq, duration, type, volume) {
     if (isMuted || !audioCtx || freq <= 0) return;
     const now = audioCtx.currentTime;
-    const osc = audioCtx.create0scillator();
+    const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
@@ -89,6 +88,7 @@ function playTone(freq, duration, type, volume) {
     osc.start(now);
     osc.stop(now + duration);
 }
+
 function startHeroMusic() {
     initAudio();
     stopHeroMusic();
@@ -124,6 +124,7 @@ function playShootSfx() {
     osc.start(now);
     osc.stop(now + 0.09);
 }
+
 function playExplosionSfx() {
     if (isMuted || !audioCtx) return;
     const now = audioCtx.currentTime;
@@ -139,9 +140,10 @@ function playExplosionSfx() {
     osc.start(now);
     osc.stop(now + 0.22);
 }
+
 function toggleMute() {
     isMuted = !isMuted;
-    audioStateEl.textContent = isMuted ? "OFF" : "NO";
+    audioStateEl.textContent = isMuted ? "OFF" : "ON";
 }
 
 audioToggle.addEventListener("click", toggleMute);
@@ -150,7 +152,7 @@ let gameRunning = false;
 let score = 0;
 let wave = 1;
 let health = 100;
-let bgScrolly = 0;
+let bgScrollY = 0;
 let lastShotTime = 0;
 
 const keys = {};
@@ -159,7 +161,7 @@ const player = {
     y: canvas.height - 76,
     w: 56,
     h: 56,
-    speed: 6,
+    speed: 6
 };
 
 let playerBullets = [];
@@ -167,6 +169,17 @@ let enemies = [];
 let enemyBullets = [];
 let explosions = [];
 let enemyDirection = 1;
+
+window.addEventListener("keydown", (e) => {
+    keys[e.code] = true;
+    if (e.code === "KeyM") {
+        toggleMute();
+    }
+    if (e.code === "Space" && gameRunning) {
+        e.preventDefault();
+        shootPlayerLaser();
+    }
+});
 
 window.addEventListener("keyup", (e) => {
     keys[e.code] = false;
@@ -255,7 +268,6 @@ function update() {
     bgScrollY = (bgScrollY + 1.5) % 128;
     if (!gameRunning) return;
 
-    // Player movement
     if ((keys["ArrowLeft"] || keys["KeyA"]) && player.x > 12) {
         player.x -= player.speed;
     }
@@ -286,6 +298,7 @@ function update() {
             }
         });
     }
+
     if (enemies.length > 0 && Math.random() < 0.02 + wave * 0.004) {
         const shooter = enemies[Math.floor(Math.random() * enemies.length)];
         enemyBullets.push({
@@ -331,13 +344,13 @@ function update() {
     explosions.forEach((ex) => ex.timer--);
     explosions = explosions.filter((ex) => ex.timer > 0);
 
-    // Next wave
     if (enemies.length === 0) {
         wave++;
         updateHud();
         spawnWave(wave);
     }
 }
+
 function drawScrollingSpace() {
     ctx.fillStyle = "#03060c";
     ctx.fillRect(0, 0, canvas.width, canvas.height);

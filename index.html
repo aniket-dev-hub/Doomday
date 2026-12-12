@@ -2,29 +2,38 @@
 <html lang="en">
 
 <head>
+    <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title> Fantastic Four: Doomsday Incursion</title>
+    <title>Fantastic Four: Doomsday Incursion</title>
     <link rel="stylesheet" href="style.css" />
 </head>
 
 <body>
     <div class="game-container">
-        <div class="hud">
-            <div>SHIP: <span>FANTASTICAR-4</span></div>
-            <div>SCORE: <span id="score">0</span></div>
-            <div>WAVE: <span id="wave">1</span></div>
-            <div>HULL: <span id="health">100%</span></div>
-            <div id="audioToggle" class="audio-btn" title="Press M to mute/unmute">AUDIO: <span id="audioState"></span>
+        <div class="screen-wrap">
+            <div class="hud">
+                <div>SHIP: <span>FANTASTICAR-4</span></div>
+                <div>SCORE: <span id="score">0</span></div>
+                <div>WAVE: <span id="wave">1</span></div>
+                <div>HULL: <span id="health">100%</span></div>
+                <div id="audioToggle" class="audio-btn" title="Press M to mute/unmute">AUDIO: <span
+                        id="audioState">ON</span></div>
+            </div>
+
+            <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+            <div id="overlay" class="overlay">
+                <div class="tag">EARTH-828 // MULTIVERSE DEFENSE</div>
+                <h1 id="title">FANTASTIC FOUR vs DOOMBOTS</h1>
+                <p id="subtitle">MOVE: [A/D] or [LEFT/RIGHT] &bull; SHOOT: [SPACE] &bull; MUTE: [M]</p>
+                <button id="startBtn">LAUNCH MISSION</button>
             </div>
         </div>
-        <canvas id="gameCanvas" width="800" height="600"></canvas>
 
-        <div id="overlay" class="overlay">
-            <div class="tag">EARTH-828 // MULTIVERSE DEFENSE</div>
-            <h1 id="title">FANTASTIC FOUR vs DOOMBOTS</h1>
-            <p id="subtitle">MOVE: [A/D] or [LEFT/RIGHT] &bull; SHOOT: [SPACE] &bull; MUTE: [M]</p>
-            <button id="startBtn">LAUNCH MISSION</button>
-        </div>
+        <footer class="fan-notice">
+            Fan-made tribute game built just for fun and learning. Not affiliated with or endorsed by Marvel Studios,
+            Disney, or any film production—all characters and universe names belong to their respective owners.
+        </footer>
     </div>
 
     <script src="game.js"></script>
