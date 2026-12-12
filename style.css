@@ -21,6 +21,7 @@ body {
 
 .game-container {
     position: relative;
+    width: 800px;
     background: #000;
 }
 
@@ -73,7 +74,7 @@ canvas {
 
 h1 {
     font-family: "Roguepunk", sans-serif;
-    font-size: 44px;
+    font-size: 42px;
     letter-spacing: 2px;
     color: #38bdf8;
     margin-bottom: 10px;
