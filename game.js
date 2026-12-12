@@ -13,19 +13,19 @@ const audioStateEl = document.getElementById("audioState");
 
 function loadSprite(paths) {
     const img = new Image();
-    let i = 0;
+    let index = 0;
     img.onerror = () => {
-        i++;
-        if (i < paths.length) {
-            img.src = paths[i];
+        index++;
+        if (index < paths.length) {
+            img.src = paths[index];
         }
     };
     img.src = paths[0];
     return img;
 }
 
-const shipImg = loadSprite(["assets/4d.png"]);
-const spaceImg = loadSprite([
+const f4ShipImg = loadSprite(["assets/4d.png"]);
+const spaceBgImg = loadSprite([
     "assets/Mini Pixel Pack 3/Space_BG (2 frames) (64 x 64).png"
 ]);
 const enemySprites = [
@@ -33,11 +33,11 @@ const enemySprites = [
     loadSprite(["assets/Mini Pixel Pack 3/Enemies/Bon_Bon (16 x 16).png"]),
     loadSprite(["assets/Mini Pixel Pack 3/Enemies/Lips (16 x 16).png"])
 ];
-const laserImg = loadSprite([
+const playerLaserImg = loadSprite([
     "assets/Mini Pixel Pack 3/Projectiles/Player_beam (16 x 16).png",
     "assets/Mini Pixel Pack 3/Player_beam (16 x 16).png"
 ]);
-const enemyBoltImg = loadSprite([
+const enemyLaserImg = loadSprite([
     "assets/Mini Pixel Pack 3/Projectiles/Enemy_projectile (16 x 16).png",
     "assets/Mini Pixel Pack 3/Enemy_projectile (16 x 16).png"
 ]);
@@ -47,7 +47,7 @@ const explosionImg = loadSprite([
 ]);
 
 let audioCtx = null;
-let muted = false;
+let isMuted = false;
 let musicTimer = null;
 let noteStep = 0;
 
@@ -65,7 +65,7 @@ const bassNotes = [
     174.61, 196.00, 261.63, 196.00, 130.81, 130.81, 130.81, 0
 ];
 
-function setupAudio() {
+function initAudio() {
     if (!audioCtx) {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     }
@@ -74,12 +74,12 @@ function setupAudio() {
     }
 }
 
-function playTone(freq, duration, waveType, volume) {
-    if (muted || !audioCtx || freq <= 0) return;
+function playTone(freq, duration, type, volume) {
+    if (isMuted || !audioCtx || freq <= 0) return;
     const now = audioCtx.currentTime;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
-    osc.type = waveType;
+    osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
     gain.gain.setValueAtTime(volume, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
@@ -90,11 +90,11 @@ function playTone(freq, duration, waveType, volume) {
 }
 
 function startMusic() {
-    setupAudio();
+    initAudio();
     stopMusic();
     noteStep = 0;
     musicTimer = setInterval(() => {
-        if (!running || muted) return;
+        if (!gameRunning || isMuted) return;
         const idx = noteStep % leadNotes.length;
         playTone(leadNotes[idx], 0.16, "square", 0.045);
         playTone(bassNotes[idx], 0.16, "triangle", 0.06);
@@ -110,7 +110,7 @@ function stopMusic() {
 }
 
 function playShootSfx() {
-    if (muted || !audioCtx) return;
+    if (isMuted || !audioCtx) return;
     const now = audioCtx.currentTime;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
@@ -126,7 +126,7 @@ function playShootSfx() {
 }
 
 function playExplosionSfx() {
-    if (muted || !audioCtx) return;
+    if (isMuted || !audioCtx) return;
     const now = audioCtx.currentTime;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
@@ -142,19 +142,18 @@ function playExplosionSfx() {
 }
 
 function toggleMute() {
-    muted = !muted;
-    audioStateEl.textContent = muted ? "OFF" : "ON";
+    isMuted = !isMuted;
+    audioStateEl.textContent = isMuted ? "OFF" : "ON";
 }
 
 audioToggle.addEventListener("click", toggleMute);
 
-let running = false;
+let gameRunning = false;
 let score = 0;
 let wave = 1;
 let health = 100;
-let bgScroll = 0;
-let lastShot = 0;
-let tick = 0;
+let bgScrollY = 0;
+let lastShotTime = 0;
 
 const keys = {};
 const player = {
@@ -165,18 +164,18 @@ const player = {
     speed: 6
 };
 
-let bullets = [];
+let playerBullets = [];
 let enemies = [];
 let enemyBullets = [];
 let explosions = [];
-let moveDir = 1;
+let enemyDirection = 1;
 
 window.addEventListener("keydown", (e) => {
     keys[e.code] = true;
     if (e.code === "KeyM") {
         toggleMute();
     }
-    if (e.code === "Space" && running) {
+    if (e.code === "Space" && gameRunning) {
         e.preventDefault();
     }
 });
@@ -189,16 +188,16 @@ function spawnWave(waveNum) {
     enemies = [];
     const rows = Math.min(3 + Math.floor(waveNum / 2), 5);
     const cols = 8;
-    const gapX = 76;
-    const gapY = 54;
+    const spacingX = 76;
+    const spacingY = 54;
     const startX = 95;
     const startY = 50;
 
     for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
             enemies.push({
-                x: startX + c * gapX,
-                y: startY + r * gapY,
+                x: startX + c * spacingX,
+                y: startY + r * spacingY,
                 w: 40,
                 h: 40,
                 sprite: enemySprites[r % enemySprites.length],
@@ -208,12 +207,12 @@ function spawnWave(waveNum) {
     }
 }
 
-function shootLaser() {
+function shootPlayerLaser() {
     const now = performance.now();
-    if (now - lastShot < 180) return;
-    lastShot = now;
+    if (now - lastShotTime < 170) return;
+    lastShotTime = now;
 
-    bullets.push({
+    playerBullets.push({
         x: player.x + player.w / 2 - 8,
         y: player.y - 12,
         w: 16,
@@ -228,20 +227,20 @@ function startGame() {
     wave = 1;
     health = 100;
     player.x = canvas.width / 2 - player.w / 2;
-    bullets = [];
+    playerBullets = [];
     enemyBullets = [];
     explosions = [];
-    moveDir = 1;
+    enemyDirection = 1;
 
     updateHud();
     spawnWave(wave);
     overlay.classList.add("hidden");
-    running = true;
+    gameRunning = true;
     startMusic();
 }
 
 function endGame() {
-    running = false;
+    gameRunning = false;
     stopMusic();
     titleEl.textContent = "TIMELINE COLLAPSED // GAME OVER";
     subtitleEl.textContent = `FINAL SCORE: ${score} | WAVE REACHED: ${wave}`;
@@ -265,9 +264,8 @@ function isColliding(a, b) {
 }
 
 function update() {
-    tick++;
-    bgScroll = (bgScroll + 1.5) % 128;
-    if (!running) return;
+    bgScrollY = (bgScrollY + 1.5) % 128;
+    if (!gameRunning) return;
 
     if ((keys["ArrowLeft"] || keys["KeyA"]) && player.x > 12) {
         player.x -= player.speed;
@@ -276,29 +274,29 @@ function update() {
         player.x += player.speed;
     }
     if (keys["Space"]) {
-        shootLaser();
+        shootPlayerLaser();
     }
 
-    for (let i = bullets.length - 1; i >= 0; i--) {
-        bullets[i].y -= bullets[i].speed;
-        if (bullets[i].y + bullets[i].h < 0) {
-            bullets.splice(i, 1);
+    for (let i = playerBullets.length - 1; i >= 0; i--) {
+        playerBullets[i].y -= playerBullets[i].speed;
+        if (playerBullets[i].y + playerBullets[i].h < 0) {
+            playerBullets.splice(i, 1);
         }
     }
 
     let hitEdge = false;
-    const speed = 1.15 + wave * 0.22;
+    const speed = 1.1 + wave * 0.25;
     for (let i = 0; i < enemies.length; i++) {
-        enemies[i].x += speed * moveDir;
-        if (enemies[i].x <= 16 || enemies[i].x + enemies[i].w >= canvas.width - 16) {
+        enemies[i].x += speed * enemyDirection;
+        if (enemies[i].x <= 15 || enemies[i].x + enemies[i].w >= canvas.width - 15) {
             hitEdge = true;
         }
     }
 
     if (hitEdge) {
-        moveDir *= -1;
+        enemyDirection *= -1;
         for (let i = 0; i < enemies.length; i++) {
-            enemies[i].y += 18;
+            enemies[i].y += 20;
             if (enemies[i].y + enemies[i].h >= player.y) {
                 health = 0;
                 updateHud();
@@ -308,14 +306,14 @@ function update() {
         }
     }
 
-    if (enemies.length > 0 && Math.random() < 0.018 + wave * 0.003) {
+    if (enemies.length > 0 && Math.random() < 0.02 + wave * 0.004) {
         const shooter = enemies[Math.floor(Math.random() * enemies.length)];
         enemyBullets.push({
             x: shooter.x + shooter.w / 2 - 6,
             y: shooter.y + shooter.h,
-            w: 14,
+            w: 12,
             h: 22,
-            speed: 4.2 + wave * 0.25
+            speed: 4.2 + wave * 0.3
         });
     }
 
@@ -326,14 +324,14 @@ function update() {
         }
     }
 
-    for (let i = bullets.length - 1; i >= 0; i--) {
+    for (let i = playerBullets.length - 1; i >= 0; i--) {
         for (let j = enemies.length - 1; j >= 0; j--) {
-            if (isColliding(bullets[i], enemies[j])) {
+            if (isColliding(playerBullets[i], enemies[j])) {
                 score += enemies[j].points;
                 explosions.push({ x: enemies[j].x, y: enemies[j].y, timer: 14 });
                 playExplosionSfx();
                 enemies.splice(j, 1);
-                bullets.splice(i, 1);
+                playerBullets.splice(i, 1);
                 updateHud();
                 break;
             }
@@ -368,40 +366,44 @@ function update() {
     }
 }
 
-function drawSpace() {
+function drawScrollingSpace() {
     ctx.fillStyle = "#03060c";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    if (spaceImg.complete && spaceImg.naturalWidth > 0) {
-        const tile = 128;
-        for (let x = 0; x < canvas.width; x += tile) {
-            for (let y = -tile; y < canvas.height + tile; y += tile) {
-                ctx.drawImage(spaceImg, 0, 0, 64, 64, x, y + bgScroll, tile, tile);
+    if (spaceBgImg.complete && spaceBgImg.naturalWidth > 0) {
+        const tileSize = 128;
+        for (let x = 0; x < canvas.width; x += tileSize) {
+            for (let y = -tileSize; y < canvas.height + tileSize; y += tileSize) {
+                ctx.drawImage(
+                    spaceBgImg,
+                    0,
+                    0,
+                    64,
+                    64,
+                    x,
+                    y + bgScrollY,
+                    tileSize,
+                    tileSize
+                );
             }
         }
     }
 }
 
-function drawSprite(img, x, y, w, h) {
-    const frames = Math.max(1, Math.floor(img.naturalWidth / 16));
-    const frame = Math.floor(tick / 12) % frames;
-    ctx.drawImage(img, frame * 16, 0, 16, 16, x, y, w, h);
-}
-
 function draw() {
-    drawSpace();
+    drawScrollingSpace();
 
-    if (shipImg.complete && shipImg.naturalWidth > 0) {
-        ctx.drawImage(shipImg, player.x, player.y, player.w, player.h);
+    if (f4ShipImg.complete && f4ShipImg.naturalWidth > 0) {
+        ctx.drawImage(f4ShipImg, player.x, player.y, player.w, player.h);
     } else {
         ctx.fillStyle = "#38bdf8";
         ctx.fillRect(player.x + 12, player.y + 8, player.w - 24, player.h - 12);
     }
 
-    for (let i = 0; i < bullets.length; i++) {
-        const b = bullets[i];
-        if (laserImg.complete && laserImg.naturalWidth > 0) {
-            drawSprite(laserImg, b.x, b.y, b.w, b.h);
+    for (let i = 0; i < playerBullets.length; i++) {
+        const b = playerBullets[i];
+        if (playerLaserImg.complete && playerLaserImg.naturalWidth > 0) {
+            ctx.drawImage(playerLaserImg, 0, 0, 16, 16, b.x, b.y, b.w, b.h);
         } else {
             ctx.fillStyle = "#38bdf8";
             ctx.fillRect(b.x + 5, b.y, 6, b.h);
@@ -411,7 +413,7 @@ function draw() {
     for (let i = 0; i < enemies.length; i++) {
         const enemy = enemies[i];
         if (enemy.sprite.complete && enemy.sprite.naturalWidth > 0) {
-            drawSprite(enemy.sprite, enemy.x, enemy.y, enemy.w, enemy.h);
+            ctx.drawImage(enemy.sprite, 0, 0, 16, 16, enemy.x, enemy.y, enemy.w, enemy.h);
         } else {
             ctx.fillStyle = "#22c55e";
             ctx.fillRect(enemy.x, enemy.y, enemy.w, enemy.h);
@@ -420,8 +422,8 @@ function draw() {
 
     for (let i = 0; i < enemyBullets.length; i++) {
         const eb = enemyBullets[i];
-        if (enemyBoltImg.complete && enemyBoltImg.naturalWidth > 0) {
-            drawSprite(enemyBoltImg, eb.x, eb.y, eb.w, eb.h);
+        if (enemyLaserImg.complete && enemyLaserImg.naturalWidth > 0) {
+            ctx.drawImage(enemyLaserImg, 0, 0, 16, 16, eb.x, eb.y, eb.w, eb.h);
         } else {
             ctx.fillStyle = "#ef4444";
             ctx.fillRect(eb.x + 3, eb.y, 6, eb.h);
@@ -431,7 +433,9 @@ function draw() {
     for (let i = 0; i < explosions.length; i++) {
         const ex = explosions[i];
         if (explosionImg.complete && explosionImg.naturalWidth > 0) {
-            drawSprite(explosionImg, ex.x, ex.y, 44, 44);
+            const frames = Math.max(1, Math.floor(explosionImg.naturalWidth / 16));
+            const frame = Math.min(frames - 1, Math.floor((1 - ex.timer / 14) * frames));
+            ctx.drawImage(explosionImg, frame * 16, 0, 16, 16, ex.x, ex.y, 44, 44);
         } else {
             ctx.fillStyle = "#f97316";
             ctx.fillRect(ex.x, ex.y, 36, 36);
@@ -439,11 +443,11 @@ function draw() {
     }
 }
 
-function loop() {
+function gameLoop() {
     update();
     draw();
-    requestAnimationFrame(loop);
+    requestAnimationFrame(gameLoop);
 }
 
 startBtn.addEventListener("click", startGame);
-loop();
+gameLoop();

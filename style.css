@@ -39,6 +39,7 @@ body {
     border-bottom: 1px solid #1e293b;
     font-weight: bold;
     font-size: 14px;
+    line-height: 18px;
 }
 
 .hud span {
@@ -71,7 +72,7 @@ canvas {
     justify-content: center;
     align-items: center;
     text-align: center;
-    padding: 20px;
+    padding: 24px;
     z-index: 10;
 }
 
@@ -82,14 +83,15 @@ canvas {
 .tag {
     font-family: "Roguepunk", sans-serif;
     color: #22c55e;
-    font-size: 22px;
+    font-size: 20px;
     letter-spacing: 2px;
     margin-bottom: 12px;
 }
 
 h1 {
     font-family: "Roguepunk", sans-serif;
-    font-size: 40px;
+    font-size: 32px;
+    line-height: 1.25;
     letter-spacing: 2px;
     color: #38bdf8;
     margin-bottom: 12px;
@@ -97,6 +99,7 @@ h1 {
 
 p {
     color: #94a3b8;
+    font-size: 15px;
     margin-bottom: 24px;
 }
 
@@ -106,7 +109,7 @@ button {
     color: #05080f;
     border: none;
     padding: 12px 28px;
-    font-size: 20px;
+    font-size: 18px;
     letter-spacing: 1px;
     cursor: pointer;
 }
