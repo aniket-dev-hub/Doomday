@@ -17,29 +17,31 @@ body {
     justify-content: center;
     align-items: center;
     min-height: 100vh;
-    padding: 16px 0;
+    padding: 12px;
 }
 
 .game-container {
-    width: 800px;
+    width: 100%;
+    max-width: 800px;
     background: #000;
 }
 
 .screen-wrap {
     position: relative;
-    width: 800px;
+    width: 100%;
 }
 
 .hud {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 12px 20px;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px 18px;
     background: #09111e;
     border-bottom: 1px solid #1e293b;
     font-weight: bold;
     font-size: 14px;
-    line-height: 18px;
 }
 
 .hud span {
@@ -57,12 +59,14 @@ body {
 
 canvas {
     display: block;
+    width: 100%;
+    height: auto;
     image-rendering: pixelated;
 }
 
 .overlay {
     position: absolute;
-    top: 43px;
+    top: 42px;
     left: 0;
     right: 0;
     bottom: 0;
