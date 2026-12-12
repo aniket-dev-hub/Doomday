@@ -28,28 +28,28 @@ const shipImg = loadSprite(["assets/4d.png"]);
 const spaceImg = loadSprite([
     "assets/Mini Pixel Pack 3/Space_BG (2 frames) (64 x 64).png"
 ]);
-const botSprites = [
+const enemySprites = [
     loadSprite(["assets/Mini Pixel Pack 3/Enemies/Alan (16 x 16).png"]),
     loadSprite(["assets/Mini Pixel Pack 3/Enemies/Bon_Bon (16 x 16).png"]),
     loadSprite(["assets/Mini Pixel Pack 3/Enemies/Lips (16 x 16).png"])
 ];
-const beamImg = loadSprite([
+const laserImg = loadSprite([
     "assets/Mini Pixel Pack 3/Projectiles/Player_beam (16 x 16).png",
     "assets/Mini Pixel Pack 3/Player_beam (16 x 16).png"
 ]);
-const boltImg = loadSprite([
+const enemyBoltImg = loadSprite([
     "assets/Mini Pixel Pack 3/Projectiles/Enemy_projectile (16 x 16).png",
     "assets/Mini Pixel Pack 3/Enemy_projectile (16 x 16).png"
 ]);
-const boomImg = loadSprite([
+const explosionImg = loadSprite([
     "assets/Mini Pixel Pack 3/Effects/Explosion (16 x 16).png",
     "assets/Mini Pixel Pack 3/Explosion (16 x 16).png"
 ]);
 
 let audioCtx = null;
 let muted = false;
-let musicLoop = null;
-let step = 0;
+let musicTimer = null;
+let noteStep = 0;
 
 const leadNotes = [
     261.63, 0, 392.00, 392.00, 440.00, 392.00, 329.63, 0,
@@ -74,71 +74,71 @@ function setupAudio() {
     }
 }
 
-function playNote(freq, dur, waveType, vol) {
+function playTone(freq, duration, waveType, volume) {
     if (muted || !audioCtx || freq <= 0) return;
     const now = audioCtx.currentTime;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     osc.type = waveType;
     osc.frequency.setValueAtTime(freq, now);
-    gain.gain.setValueAtTime(vol, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
     osc.connect(gain);
     gain.connect(audioCtx.destination);
     osc.start(now);
-    osc.stop(now + dur);
+    osc.stop(now + duration);
 }
 
 function startMusic() {
     setupAudio();
     stopMusic();
-    step = 0;
-    musicLoop = setInterval(() => {
+    noteStep = 0;
+    musicTimer = setInterval(() => {
         if (!running || muted) return;
-        const i = step % leadNotes.length;
-        playNote(leadNotes[i], 0.16, "square", 0.04);
-        playNote(bassNotes[i], 0.16, "triangle", 0.055);
-        step++;
-    }, 165);
+        const idx = noteStep % leadNotes.length;
+        playTone(leadNotes[idx], 0.16, "square", 0.045);
+        playTone(bassNotes[idx], 0.16, "triangle", 0.06);
+        noteStep++;
+    }, 170);
 }
 
 function stopMusic() {
-    if (musicLoop) {
-        clearInterval(musicLoop);
-        musicLoop = null;
+    if (musicTimer) {
+        clearInterval(musicTimer);
+        musicTimer = null;
     }
 }
 
-function playLaserSound() {
+function playShootSfx() {
     if (muted || !audioCtx) return;
     const now = audioCtx.currentTime;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     osc.type = "square";
-    osc.frequency.setValueAtTime(840, now);
-    osc.frequency.exponentialRampToValueAtTime(240, now + 0.075);
-    gain.gain.setValueAtTime(0.04, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+    osc.frequency.setValueAtTime(780, now);
+    osc.frequency.exponentialRampToValueAtTime(220, now + 0.08);
+    gain.gain.setValueAtTime(0.045, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
     osc.connect(gain);
     gain.connect(audioCtx.destination);
     osc.start(now);
-    osc.stop(now + 0.075);
+    osc.stop(now + 0.08);
 }
 
-function playBoomSound() {
+function playExplosionSfx() {
     if (muted || !audioCtx) return;
     const now = audioCtx.currentTime;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     osc.type = "sawtooth";
-    osc.frequency.setValueAtTime(150, now);
-    osc.frequency.exponentialRampToValueAtTime(32, now + 0.22);
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(35, now + 0.2);
     gain.gain.setValueAtTime(0.075, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
     osc.connect(gain);
     gain.connect(audioCtx.destination);
     osc.start(now);
-    osc.stop(now + 0.22);
+    osc.stop(now + 0.2);
 }
 
 function toggleMute() {
@@ -151,28 +151,25 @@ audioToggle.addEventListener("click", toggleMute);
 let running = false;
 let score = 0;
 let wave = 1;
-let hull = 100;
-let bgY = 0;
-let lastFire = 0;
+let health = 100;
+let bgScroll = 0;
+let lastShot = 0;
 let tick = 0;
-let shake = 0;
-let diveCooldown = 140;
 
 const keys = {};
-const ship = {
-    x: canvas.width / 2 - 32,
-    y: canvas.height - 82,
-    w: 64,
-    h: 64,
-    speed: 6.5
+const player = {
+    x: canvas.width / 2 - 28,
+    y: canvas.height - 76,
+    w: 56,
+    h: 56,
+    speed: 6
 };
 
-let shots = [];
-let bots = [];
-let botShots = [];
-let booms = [];
-let sparks = [];
-let swarmDir = 1;
+let bullets = [];
+let enemies = [];
+let enemyBullets = [];
+let explosions = [];
+let moveDir = 1;
 
 window.addEventListener("keydown", (e) => {
     keys[e.code] = true;
@@ -188,148 +185,56 @@ window.addEventListener("keyup", (e) => {
     keys[e.code] = false;
 });
 
-function addSparks(x, y, color, count) {
-    for (let i = 0; i < count; i++) {
-        const angle = Math.random() * Math.PI * 2;
-        const spd = 1.5 + Math.random() * 3.5;
-        sparks.push({
-            x,
-            y,
-            vx: Math.cos(angle) * spd,
-            vy: Math.sin(angle) * spd,
-            life: 16 + Math.floor(Math.random() * 10),
-            color
-        });
-    }
-}
-
-function buildWave(w) {
-    bots = [];
-    diveCooldown = Math.max(70, 150 - w * 10);
-
-    if (w % 3 === 0) {
-        const bossHp = 22 + w * 5;
-        bots.push({
-            x: canvas.width / 2 - 56,
-            y: 55,
-            homeX: canvas.width / 2 - 56,
-            homeY: 55,
-            w: 112,
-            h: 112,
-            hp: bossHp,
-            maxHp: bossHp,
-            sprite: botSprites[0],
-            points: 1500,
-            isBoss: true,
-            diving: false,
-            flash: 0,
-            offset: 0,
-            fireTimer: 50
-        });
-
-        for (let i = 0; i < 6; i++) {
-            const gx = 95 + i * 114;
-            bots.push({
-                x: gx,
-                y: 185,
-                homeX: gx,
-                homeY: 185,
-                w: 42,
-                h: 42,
-                hp: 2,
-                maxHp: 2,
-                sprite: botSprites[(i % 2) + 1],
-                points: 250,
-                isBoss: false,
-                diving: false,
-                flash: 0,
-                offset: i * 4
-            });
-        }
-        return;
-    }
-
-    const rows = Math.min(3 + Math.floor(w / 2), 5);
+function spawnWave(waveNum) {
+    enemies = [];
+    const rows = Math.min(3 + Math.floor(waveNum / 2), 5);
     const cols = 8;
-    const gapX = 78;
-    const gapY = 52;
-    const startX = 92;
-    const startY = 48;
+    const gapX = 76;
+    const gapY = 54;
+    const startX = 95;
+    const startY = 50;
 
     for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
-            const hp = r === 0 ? 2 + Math.floor(w / 4) : 1;
-            const gx = startX + c * gapX;
-            const gy = startY + r * gapY;
-            bots.push({
-                x: gx,
-                y: gy,
-                homeX: gx,
-                homeY: gy,
-                w: 42,
-                h: 42,
-                hp,
-                maxHp: hp,
-                sprite: botSprites[r % botSprites.length],
-                points: (rows - r) * 120,
-                isBoss: false,
-                diving: false,
-                diveVx: 0,
-                diveVy: 0,
-                flash: 0,
-                offset: r * 3 + c * 2
+            enemies.push({
+                x: startX + c * gapX,
+                y: startY + r * gapY,
+                w: 40,
+                h: 40,
+                sprite: enemySprites[r % enemySprites.length],
+                points: (rows - r) * 100
             });
         }
     }
 }
 
-function fireLaser() {
+function shootLaser() {
     const now = performance.now();
-    if (now - lastFire < 135) return;
-    lastFire = now;
+    if (now - lastShot < 180) return;
+    lastShot = now;
 
-    shots.push({
-        x: ship.x + ship.w / 2 - 12,
-        y: ship.y - 16,
-        w: 24,
-        h: 34,
-        speed: 11
+    bullets.push({
+        x: player.x + player.w / 2 - 8,
+        y: player.y - 12,
+        w: 16,
+        h: 28,
+        speed: 9.5
     });
-
-    if (wave >= 4) {
-        shots.push({
-            x: ship.x + 6,
-            y: ship.y + 8,
-            w: 18,
-            h: 28,
-            speed: 10.5
-        });
-        shots.push({
-            x: ship.x + ship.w - 24,
-            y: ship.y + 8,
-            w: 18,
-            h: 28,
-            speed: 10.5
-        });
-    }
-
-    playLaserSound();
+    playShootSfx();
 }
 
 function startGame() {
     score = 0;
     wave = 1;
-    hull = 100;
-    ship.x = canvas.width / 2 - ship.w / 2;
-    shots = [];
-    botShots = [];
-    booms = [];
-    sparks = [];
-    swarmDir = 1;
-    shake = 0;
+    health = 100;
+    player.x = canvas.width / 2 - player.w / 2;
+    bullets = [];
+    enemyBullets = [];
+    explosions = [];
+    moveDir = 1;
 
-    syncHud();
-    buildWave(wave);
+    updateHud();
+    spawnWave(wave);
     overlay.classList.add("hidden");
     running = true;
     startMusic();
@@ -344,253 +249,122 @@ function endGame() {
     overlay.classList.remove("hidden");
 }
 
-function syncHud() {
+function updateHud() {
     scoreEl.textContent = score;
     waveEl.textContent = wave;
-    healthEl.textContent = `${Math.max(0, hull)}%`;
+    healthEl.textContent = `${Math.max(0, health)}%`;
 }
 
-function hits(a, b, pad = 0) {
+function isColliding(a, b) {
     return (
-        a.x + pad < b.x + b.w - pad &&
-        a.x + a.w - pad > b.x + pad &&
-        a.y + pad < b.y + b.h - pad &&
-        a.y + a.h - pad > b.y + pad
+        a.x < b.x + b.w &&
+        a.x + a.w > b.x &&
+        a.y < b.y + b.h &&
+        a.y + a.h > b.y
     );
-}
-
-function fireBotShot(bot, aimAtPlayer) {
-    const bx = bot.x + bot.w / 2 - 10;
-    const by = bot.y + bot.h - 4;
-    const spd = 4.6 + Math.min(wave * 0.35, 3.2);
-
-    if (aimAtPlayer) {
-        const dx = ship.x + ship.w / 2 - (bx + 10);
-        const dy = ship.y + ship.h / 2 - by;
-        const dist = Math.hypot(dx, dy) || 1;
-        botShots.push({
-            x: bx,
-            y: by,
-            w: 20,
-            h: 20,
-            vx: (dx / dist) * spd * 0.65,
-            vy: Math.max(spd * 0.85, (dy / dist) * spd)
-        });
-    } else {
-        botShots.push({
-            x: bx,
-            y: by,
-            w: 20,
-            h: 20,
-            vx: 0,
-            vy: spd
-        });
-    }
 }
 
 function update() {
     tick++;
-    bgY = (bgY + 1.8) % 128;
-    if (shake > 0) shake--;
+    bgScroll = (bgScroll + 1.5) % 128;
     if (!running) return;
 
-    if ((keys["ArrowLeft"] || keys["KeyA"]) && ship.x > 10) {
-        ship.x -= ship.speed;
+    if ((keys["ArrowLeft"] || keys["KeyA"]) && player.x > 12) {
+        player.x -= player.speed;
     }
-    if ((keys["ArrowRight"] || keys["KeyD"]) && ship.x + ship.w < canvas.width - 10) {
-        ship.x += ship.speed;
+    if ((keys["ArrowRight"] || keys["KeyD"]) && player.x + player.w < canvas.width - 12) {
+        player.x += player.speed;
     }
     if (keys["Space"]) {
-        fireLaser();
+        shootLaser();
     }
 
-    for (let i = shots.length - 1; i >= 0; i--) {
-        shots[i].y -= shots[i].speed;
-        if (shots[i].y + shots[i].h < 0) {
-            shots.splice(i, 1);
-        }
-    }
-
-    let wallHit = false;
-    const marchSpeed = 1.4 + Math.min(wave * 0.25, 2.5);
-
-    for (let i = 0; i < bots.length; i++) {
-        const b = bots[i];
-        if (b.flash > 0) b.flash--;
-
-        if (b.isBoss) {
-            b.x += marchSpeed * 1.35 * swarmDir;
-            b.y = 55 + Math.sin(tick * 0.04) * 14;
-            if (b.x <= 24 || b.x + b.w >= canvas.width - 24) {
-                wallHit = true;
-            }
-            b.fireTimer--;
-            if (b.fireTimer <= 0) {
-                b.fireTimer = Math.max(38, 72 - wave * 3);
-                const cx = b.x + b.w / 2 - 10;
-                const cy = b.y + b.h - 8;
-                const spd = 4.8 + Math.min(wave * 0.25, 2.5);
-                botShots.push({ x: cx, y: cy, w: 22, h: 22, vx: -1.8, vy: spd });
-                botShots.push({ x: cx, y: cy, w: 22, h: 22, vx: 0, vy: spd + 0.5 });
-                botShots.push({ x: cx, y: cy, w: 22, h: 22, vx: 1.8, vy: spd });
-            }
-            continue;
-        }
-
-        b.homeX += marchSpeed * swarmDir;
-        if (!b.diving && (b.homeX <= 16 || b.homeX + b.w >= canvas.width - 16)) {
-            wallHit = true;
-        }
-
-        if (b.diving) {
-            b.x += b.diveVx;
-            b.y += b.diveVy;
-            b.diveVx += (ship.x - b.x) * 0.0022;
-            if (b.x < 12) b.x = 12;
-            if (b.x + b.w > canvas.width - 12) b.x = canvas.width - 12 - b.w;
-
-            if (b.y > canvas.height + 20) {
-                b.diving = false;
-                b.x = b.homeX;
-                b.y = -30;
-            }
-        } else {
-            b.x = b.homeX;
-            b.y += (b.homeY - b.y) * 0.12;
+    for (let i = bullets.length - 1; i >= 0; i--) {
+        bullets[i].y -= bullets[i].speed;
+        if (bullets[i].y + bullets[i].h < 0) {
+            bullets.splice(i, 1);
         }
     }
 
-    if (wallHit) {
-        swarmDir *= -1;
-        for (let i = 0; i < bots.length; i++) {
-            const b = bots[i];
-            if (!b.isBoss) {
-                b.homeY += 16;
-                if (!b.diving && b.homeY + b.h >= ship.y) {
-                    hull = 0;
-                    syncHud();
-                    endGame();
-                    return;
-                }
+    let hitEdge = false;
+    const speed = 1.15 + wave * 0.22;
+    for (let i = 0; i < enemies.length; i++) {
+        enemies[i].x += speed * moveDir;
+        if (enemies[i].x <= 16 || enemies[i].x + enemies[i].w >= canvas.width - 16) {
+            hitEdge = true;
+        }
+    }
+
+    if (hitEdge) {
+        moveDir *= -1;
+        for (let i = 0; i < enemies.length; i++) {
+            enemies[i].y += 18;
+            if (enemies[i].y + enemies[i].h >= player.y) {
+                health = 0;
+                updateHud();
+                endGame();
+                return;
             }
         }
     }
 
-    diveCooldown--;
-    if (diveCooldown <= 0 && bots.length > 0) {
-        diveCooldown = Math.max(55, 135 - wave * 9);
-        const candidates = bots.filter((b) => !b.isBoss && !b.diving);
-        if (candidates.length > 0) {
-            const diver = candidates[Math.floor(Math.random() * candidates.length)];
-            diver.diving = true;
-            diver.diveVx = (ship.x - diver.x) * 0.015;
-            diver.diveVy = 3.8 + Math.min(wave * 0.25, 2.4);
-            fireBotShot(diver, true);
+    if (enemies.length > 0 && Math.random() < 0.018 + wave * 0.003) {
+        const shooter = enemies[Math.floor(Math.random() * enemies.length)];
+        enemyBullets.push({
+            x: shooter.x + shooter.w / 2 - 6,
+            y: shooter.y + shooter.h,
+            w: 14,
+            h: 22,
+            speed: 4.2 + wave * 0.25
+        });
+    }
+
+    for (let i = enemyBullets.length - 1; i >= 0; i--) {
+        enemyBullets[i].y += enemyBullets[i].speed;
+        if (enemyBullets[i].y > canvas.height) {
+            enemyBullets.splice(i, 1);
         }
     }
 
-    if (bots.length > 0 && Math.random() < 0.025 + wave * 0.004) {
-        const shooter = bots[Math.floor(Math.random() * bots.length)];
-        fireBotShot(shooter, shooter.diving || Math.random() < 0.35);
-    }
-
-    for (let i = botShots.length - 1; i >= 0; i--) {
-        const s = botShots[i];
-        s.x += s.vx;
-        s.y += s.vy;
-        if (s.y > canvas.height || s.x < -30 || s.x > canvas.width + 30) {
-            botShots.splice(i, 1);
-        }
-    }
-
-    for (let i = shots.length - 1; i >= 0; i--) {
-        for (let j = bots.length - 1; j >= 0; j--) {
-            if (hits(shots[i], bots[j], 2)) {
-                const b = bots[j];
-                b.hp--;
-                b.flash = 5;
-                addSparks(shots[i].x + 12, shots[i].y, "#38bdf8", 5);
-                shots.splice(i, 1);
-
-                if (b.hp <= 0) {
-                    score += b.points;
-                    booms.push({
-                        x: b.x,
-                        y: b.y,
-                        size: b.isBoss ? 112 : 48,
-                        timer: 16
-                    });
-                    addSparks(
-                        b.x + b.w / 2,
-                        b.y + b.h / 2,
-                        "#22c55e",
-                        b.isBoss ? 28 : 12
-                    );
-                    shake = b.isBoss ? 14 : 4;
-                    playBoomSound();
-                    bots.splice(j, 1);
-                    syncHud();
-                }
+    for (let i = bullets.length - 1; i >= 0; i--) {
+        for (let j = enemies.length - 1; j >= 0; j--) {
+            if (isColliding(bullets[i], enemies[j])) {
+                score += enemies[j].points;
+                explosions.push({ x: enemies[j].x, y: enemies[j].y, timer: 14 });
+                playExplosionSfx();
+                enemies.splice(j, 1);
+                bullets.splice(i, 1);
+                updateHud();
                 break;
             }
         }
     }
 
-    for (let i = botShots.length - 1; i >= 0; i--) {
-        if (hits(botShots[i], ship, 10)) {
-            botShots.splice(i, 1);
-            hull -= 20;
-            shake = 10;
-            booms.push({ x: ship.x + 8, y: ship.y + 4, size: 48, timer: 14 });
-            addSparks(ship.x + ship.w / 2, ship.y + ship.h / 2, "#ef4444", 14);
-            playBoomSound();
-            syncHud();
-            if (hull <= 0) {
+    for (let i = enemyBullets.length - 1; i >= 0; i--) {
+        if (isColliding(enemyBullets[i], player)) {
+            enemyBullets.splice(i, 1);
+            health -= 25;
+            explosions.push({ x: player.x + 8, y: player.y, timer: 14 });
+            playExplosionSfx();
+            updateHud();
+            if (health <= 0) {
                 endGame();
                 return;
             }
         }
     }
 
-    for (let i = bots.length - 1; i >= 0; i--) {
-        const b = bots[i];
-        if (!b.isBoss && hits(b, ship, 8)) {
-            booms.push({ x: b.x, y: b.y, size: 48, timer: 15 });
-            addSparks(b.x + b.w / 2, b.y + b.h / 2, "#ef4444", 14);
-            bots.splice(i, 1);
-            hull -= 25;
-            shake = 12;
-            playBoomSound();
-            syncHud();
-            if (hull <= 0) {
-                endGame();
-                return;
-            }
+    for (let i = explosions.length - 1; i >= 0; i--) {
+        explosions[i].timer--;
+        if (explosions[i].timer <= 0) {
+            explosions.splice(i, 1);
         }
     }
 
-    for (let i = booms.length - 1; i >= 0; i--) {
-        booms[i].timer--;
-        if (booms[i].timer <= 0) {
-            booms.splice(i, 1);
-        }
-    }
-
-    for (let i = sparks.length - 1; i >= 0; i--) {
-        const p = sparks[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.life--;
-        if (p.life <= 0) {
-            sparks.splice(i, 1);
-        }
-    }
-
-    if (bots.length === 0) {
+    if (enemies.length === 0) {
         wave++;
-        hull = Math.min(100, hull + 15);
-        syncHud();
-        buildWave(wave);
+        updateHud();
+        spawnWave(wave);
     }
 }
 
@@ -599,101 +373,70 @@ function drawSpace() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     if (spaceImg.complete && spaceImg.naturalWidth > 0) {
-        const size = 128;
-        for (let x = 0; x < canvas.width; x += size) {
-            for (let y = -size; y < canvas.height + size; y += size) {
-                ctx.drawImage(spaceImg, 0, 0, 64, 64, x, y + bgY, size, size);
+        const tile = 128;
+        for (let x = 0; x < canvas.width; x += tile) {
+            for (let y = -tile; y < canvas.height + tile; y += tile) {
+                ctx.drawImage(spaceImg, 0, 0, 64, 64, x, y + bgScroll, tile, tile);
             }
         }
     }
 }
 
-function drawSpriteFrame(img, dx, dy, dw, dh, frameSeed) {
-    const totalFrames = Math.max(1, Math.floor(img.naturalWidth / 16));
-    const frame = Math.floor(tick / 10 + frameSeed) % totalFrames;
-    ctx.drawImage(img, frame * 16, 0, 16, 16, dx, dy, dw, dh);
+function drawSprite(img, x, y, w, h) {
+    const frames = Math.max(1, Math.floor(img.naturalWidth / 16));
+    const frame = Math.floor(tick / 12) % frames;
+    ctx.drawImage(img, frame * 16, 0, 16, 16, x, y, w, h);
 }
 
 function draw() {
-    ctx.save();
-    if (shake > 0) {
-        const sx = (Math.random() - 0.5) * shake;
-        const sy = (Math.random() - 0.5) * shake;
-        ctx.translate(sx, sy);
-    }
-
     drawSpace();
 
     if (shipImg.complete && shipImg.naturalWidth > 0) {
-        ctx.drawImage(shipImg, ship.x, ship.y, ship.w, ship.h);
+        ctx.drawImage(shipImg, player.x, player.y, player.w, player.h);
     } else {
         ctx.fillStyle = "#38bdf8";
-        ctx.fillRect(ship.x + 14, ship.y + 8, ship.w - 28, ship.h - 12);
+        ctx.fillRect(player.x + 12, player.y + 8, player.w - 24, player.h - 12);
     }
 
-    for (let i = 0; i < shots.length; i++) {
-        const s = shots[i];
-        if (beamImg.complete && beamImg.naturalWidth > 0) {
-            drawSpriteFrame(beamImg, s.x, s.y, s.w, s.h, i);
+    for (let i = 0; i < bullets.length; i++) {
+        const b = bullets[i];
+        if (laserImg.complete && laserImg.naturalWidth > 0) {
+            drawSprite(laserImg, b.x, b.y, b.w, b.h);
         } else {
             ctx.fillStyle = "#38bdf8";
-            ctx.fillRect(s.x + 8, s.y, 8, s.h);
+            ctx.fillRect(b.x + 5, b.y, 6, b.h);
         }
     }
 
-    for (let i = 0; i < bots.length; i++) {
-        const b = bots[i];
-        if (b.sprite.complete && b.sprite.naturalWidth > 0) {
-            drawSpriteFrame(b.sprite, b.x, b.y, b.w, b.h, b.offset);
-            if (b.flash > 0) {
-                ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
-                ctx.fillRect(b.x + 4, b.y + 4, b.w - 8, b.h - 8);
-            }
-        } else {
-            ctx.fillStyle = b.flash > 0 ? "#ffffff" : "#22c55e";
-            ctx.fillRect(b.x, b.y, b.w, b.h);
-        }
-
-        if (b.isBoss) {
-            const barW = b.w;
-            const ratio = Math.max(0, b.hp / b.maxHp);
-            ctx.fillStyle = "#1e293b";
-            ctx.fillRect(b.x, b.y - 12, barW, 6);
-            ctx.fillStyle = "#22c55e";
-            ctx.fillRect(b.x, b.y - 12, barW * ratio, 6);
-        }
-    }
-
-    for (let i = 0; i < botShots.length; i++) {
-        const s = botShots[i];
-        if (boltImg.complete && boltImg.naturalWidth > 0) {
-            drawSpriteFrame(boltImg, s.x, s.y, s.w, s.h, i);
+    for (let i = 0; i < enemies.length; i++) {
+        const enemy = enemies[i];
+        if (enemy.sprite.complete && enemy.sprite.naturalWidth > 0) {
+            drawSprite(enemy.sprite, enemy.x, enemy.y, enemy.w, enemy.h);
         } else {
             ctx.fillStyle = "#22c55e";
-            ctx.fillRect(s.x + 6, s.y, 8, s.h);
+            ctx.fillRect(enemy.x, enemy.y, enemy.w, enemy.h);
         }
     }
 
-    for (let i = 0; i < booms.length; i++) {
-        const ex = booms[i];
-        if (boomImg.complete && boomImg.naturalWidth > 0) {
-            const total = Math.max(1, Math.floor(boomImg.naturalWidth / 16));
-            const progress = 1 - ex.timer / 16;
-            const frame = Math.min(total - 1, Math.floor(progress * total));
-            ctx.drawImage(boomImg, frame * 16, 0, 16, 16, ex.x, ex.y, ex.size, ex.size);
+    for (let i = 0; i < enemyBullets.length; i++) {
+        const eb = enemyBullets[i];
+        if (enemyBoltImg.complete && enemyBoltImg.naturalWidth > 0) {
+            drawSprite(enemyBoltImg, eb.x, eb.y, eb.w, eb.h);
+        } else {
+            ctx.fillStyle = "#ef4444";
+            ctx.fillRect(eb.x + 3, eb.y, 6, eb.h);
+        }
+    }
+
+    for (let i = 0; i < explosions.length; i++) {
+        const ex = explosions[i];
+        if (explosionImg.complete && explosionImg.naturalWidth > 0) {
+            drawSprite(explosionImg, ex.x, ex.y, 44, 44);
         } else {
             ctx.fillStyle = "#f97316";
-            ctx.fillRect(ex.x, ex.y, ex.size, ex.size);
+            ctx.fillRect(ex.x, ex.y, 36, 36);
         }
     }
-
-    for (let i = 0; i < sparks.length; i++) {
-        const p = sparks[i];
-        ctx.fillStyle = p.color;
-        ctx.fillRect(p.x, p.y, 3, 3);
-    }
-
-    ctx.restore();
 }
 
 function loop() {
