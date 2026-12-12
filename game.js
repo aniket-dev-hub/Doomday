@@ -155,16 +155,17 @@ let hull = 100;
 let bgY = 0;
 let tick = 0;
 let lastShot = 0;
-let spawnTimer = 30;
+let spawnTimer = 25;
 let lastSpawnX = 400;
 let kills = 0;
+let invuln = 0;
 
 const keys = {};
 const player = {
-    x: 368,
-    y: 500,
-    w: 64,
-    h: 64,
+    x: 372,
+    y: 505,
+    w: 56,
+    h: 56,
     speed: 6
 };
 
@@ -190,15 +191,15 @@ window.addEventListener("keyup", (e) => {
 function spawnEnemy() {
     let x = 40 + Math.random() * 680;
     let tries = 0;
-    while (Math.abs(x - lastSpawnX) < 110 && tries < 8) {
+    while (Math.abs(x - lastSpawnX) < 120 && tries < 10) {
         x = 40 + Math.random() * 680;
         tries++;
     }
     lastSpawnX = x;
 
     const kind = Math.floor(Math.random() * enemySprites.length);
-    const speed = 2.2 + Math.random() * 1.4 + wave * 0.2;
-    const drift = (Math.random() - 0.5) * 1.4;
+    const speed = 1.9 + Math.random() * 1.3 + wave * 0.18;
+    const drift = (Math.random() - 0.5) * 1.2;
 
     enemies.push({
         x,
@@ -209,22 +210,22 @@ function spawnEnemy() {
         vy: speed,
         sprite: enemySprites[kind],
         points: (kind + 1) * 100,
-        fireTimer: 45 + Math.floor(Math.random() * 70),
+        fireTimer: 55 + Math.floor(Math.random() * 75),
         seed: Math.floor(Math.random() * 20)
     });
 }
 
 function shoot() {
     const now = performance.now();
-    if (now - lastShot < 155) return;
+    if (now - lastShot < 150) return;
     lastShot = now;
 
     bullets.push({
         x: player.x + player.w / 2 - 8,
-        y: player.y - 12,
+        y: player.y - 10,
         w: 16,
         h: 28,
-        speed: 10
+        speed: 10.5
     });
     laserSound();
 }
@@ -234,13 +235,14 @@ function startGame() {
     wave = 1;
     hull = 100;
     kills = 0;
-    player.x = 368;
-    player.y = 500;
+    invuln = 0;
+    player.x = 372;
+    player.y = 505;
     bullets = [];
     enemies = [];
     enemyShots = [];
     booms = [];
-    spawnTimer = 15;
+    spawnTimer = 18;
 
     updateHud();
     overlay.classList.add("hidden");
@@ -263,30 +265,56 @@ function updateHud() {
     healthEl.textContent = `${Math.max(0, hull)}%`;
 }
 
-function overlap(a, b, pad = 0) {
+function bulletHitsEnemy(b, e) {
     return (
-        a.x + pad < b.x + b.w - pad &&
-        a.x + a.w - pad > b.x + pad &&
-        a.y + pad < b.y + b.h - pad &&
-        a.y + a.h - pad > b.y + pad
+        b.x < e.x + e.w &&
+        b.x + b.w > e.x &&
+        b.y < e.y + e.h &&
+        b.y + b.h > e.y
     );
+}
+
+function hitsShip(obj) {
+    const sx = player.x + 16;
+    const sy = player.y + 14;
+    const sw = player.w - 32;
+    const sh = player.h - 24;
+    return (
+        obj.x + 4 < sx + sw &&
+        obj.x + obj.w - 4 > sx &&
+        obj.y + 4 < sy + sh &&
+        obj.y + obj.h - 4 > sy
+    );
+}
+
+function damageShip(amount) {
+    if (invuln > 0) return;
+    hull -= amount;
+    invuln = 45;
+    booms.push({ x: player.x + 6, y: player.y + 6, timer: 14 });
+    boomSound();
+    updateHud();
+    if (hull <= 0) {
+        endGame();
+    }
 }
 
 function update() {
     tick++;
     bgY = (bgY + 2.5) % 128;
     if (!running) return;
+    if (invuln > 0) invuln--;
 
-    if ((keys["ArrowLeft"] || keys["KeyA"]) && player.x > 10) {
+    if ((keys["ArrowLeft"] || keys["KeyA"]) && player.x > 8) {
         player.x -= player.speed;
     }
-    if ((keys["ArrowRight"] || keys["KeyD"]) && player.x + player.w < 790) {
+    if ((keys["ArrowRight"] || keys["KeyD"]) && player.x + player.w < 792) {
         player.x += player.speed;
     }
-    if ((keys["ArrowUp"] || keys["KeyW"]) && player.y > 240) {
+    if ((keys["ArrowUp"] || keys["KeyW"]) && player.y > 220) {
         player.y -= player.speed * 0.85;
     }
-    if ((keys["ArrowDown"] || keys["KeyS"]) && player.y + player.h < 590) {
+    if ((keys["ArrowDown"] || keys["KeyS"]) && player.y + player.h < 592) {
         player.y += player.speed * 0.85;
     }
     if (keys["Space"]) {
@@ -303,8 +331,8 @@ function update() {
     spawnTimer--;
     if (spawnTimer <= 0) {
         spawnEnemy();
-        const minGap = Math.max(24, 52 - wave * 3);
-        const maxGap = Math.max(45, 92 - wave * 4);
+        const minGap = Math.max(26, 54 - wave * 3);
+        const maxGap = Math.max(48, 94 - wave * 4);
         spawnTimer = minGap + Math.floor(Math.random() * (maxGap - minGap));
     }
 
@@ -318,32 +346,32 @@ function update() {
         }
 
         e.fireTimer--;
-        if (e.fireTimer <= 0 && e.y > 20 && e.y < 430) {
+        if (e.fireTimer <= 0 && e.y > 20 && e.y < 420) {
             e.fireTimer = 95 + Math.floor(Math.random() * 80);
             enemyShots.push({
                 x: e.x + e.w / 2 - 7,
                 y: e.y + e.h,
                 w: 14,
                 h: 22,
-                speed: 4.5 + wave * 0.25
+                speed: 4.3 + wave * 0.25
             });
         }
 
-        if (e.y > 610) {
+        if (e.y > 620) {
             enemies.splice(i, 1);
         }
     }
 
     for (let i = enemyShots.length - 1; i >= 0; i--) {
         enemyShots[i].y += enemyShots[i].speed;
-        if (enemyShots[i].y > 610) {
+        if (enemyShots[i].y > 620) {
             enemyShots.splice(i, 1);
         }
     }
 
     for (let i = bullets.length - 1; i >= 0; i--) {
         for (let j = enemies.length - 1; j >= 0; j--) {
-            if (overlap(bullets[i], enemies[j], 2)) {
+            if (bulletHitsEnemy(bullets[i], enemies[j])) {
                 score += enemies[j].points;
                 kills++;
                 if (kills % 12 === 0) {
@@ -360,30 +388,19 @@ function update() {
     }
 
     for (let i = enemyShots.length - 1; i >= 0; i--) {
-        if (overlap(enemyShots[i], player, 12)) {
+        if (hitsShip(enemyShots[i])) {
             enemyShots.splice(i, 1);
-            hull -= 20;
-            booms.push({ x: player.x + 10, y: player.y + 8, timer: 14 });
-            boomSound();
-            updateHud();
-            if (hull <= 0) {
-                endGame();
-                return;
-            }
+            damageShip(20);
+            if (!running) return;
         }
     }
 
     for (let i = enemies.length - 1; i >= 0; i--) {
-        if (overlap(enemies[i], player, 12)) {
+        if (hitsShip(enemies[i])) {
             booms.push({ x: enemies[i].x, y: enemies[i].y, timer: 14 });
             enemies.splice(i, 1);
-            hull -= 25;
-            boomSound();
-            updateHud();
-            if (hull <= 0) {
-                endGame();
-                return;
-            }
+            damageShip(25);
+            if (!running) return;
         }
     }
 
@@ -409,26 +426,29 @@ function drawSpace() {
     }
 }
 
-function drawSprite(img, x, y, w, h, seed) {
-    const frames = Math.max(1, Math.floor(img.naturalWidth / 16));
-    const frame = Math.floor(tick / 10 + seed) % frames;
+function drawFrame(img, x, y, w, h, seed) {
+    const count = Math.max(1, Math.floor(img.naturalWidth / 16));
+    const frame = Math.floor(tick / 10 + seed) % count;
     ctx.drawImage(img, frame * 16, 0, 16, 16, x, y, w, h);
 }
 
 function draw() {
+    ctx.imageSmoothingEnabled = false;
     drawSpace();
 
-    if (shipImg.complete && shipImg.naturalWidth > 0) {
-        ctx.drawImage(shipImg, player.x, player.y, player.w, player.h);
-    } else {
-        ctx.fillStyle = "#38bdf8";
-        ctx.fillRect(player.x + 14, player.y + 8, player.w - 28, player.h - 12);
+    if (invuln === 0 || Math.floor(invuln / 5) % 2 === 0) {
+        if (shipImg.complete && shipImg.naturalWidth > 0) {
+            ctx.drawImage(shipImg, player.x, player.y, player.w, player.h);
+        } else {
+            ctx.fillStyle = "#38bdf8";
+            ctx.fillRect(player.x + 14, player.y + 8, player.w - 28, player.h - 12);
+        }
     }
 
     for (let i = 0; i < bullets.length; i++) {
         const b = bullets[i];
         if (laserImg.complete && laserImg.naturalWidth > 0) {
-            drawSprite(laserImg, b.x, b.y, b.w, b.h, i);
+            drawFrame(laserImg, b.x, b.y, b.w, b.h, i);
         } else {
             ctx.fillStyle = "#38bdf8";
             ctx.fillRect(b.x + 5, b.y, 6, b.h);
@@ -438,7 +458,7 @@ function draw() {
     for (let i = 0; i < enemies.length; i++) {
         const e = enemies[i];
         if (e.sprite.complete && e.sprite.naturalWidth > 0) {
-            drawSprite(e.sprite, e.x, e.y, e.w, e.h, e.seed);
+            drawFrame(e.sprite, e.x, e.y, e.w, e.h, e.seed);
         } else {
             ctx.fillStyle = "#22c55e";
             ctx.fillRect(e.x, e.y, e.w, e.h);
@@ -448,7 +468,7 @@ function draw() {
     for (let i = 0; i < enemyShots.length; i++) {
         const s = enemyShots[i];
         if (boltImg.complete && boltImg.naturalWidth > 0) {
-            drawSprite(boltImg, s.x, s.y, s.w, s.h, i);
+            drawFrame(boltImg, s.x, s.y, s.w, s.h, i);
         } else {
             ctx.fillStyle = "#ef4444";
             ctx.fillRect(s.x + 4, s.y, 6, s.h);
@@ -458,8 +478,8 @@ function draw() {
     for (let i = 0; i < booms.length; i++) {
         const ex = booms[i];
         if (boomImg.complete && boomImg.naturalWidth > 0) {
-            const frames = Math.max(1, Math.floor(boomImg.naturalWidth / 16));
-            const frame = Math.min(frames - 1, Math.floor((1 - ex.timer / 14) * frames));
+            const count = Math.max(1, Math.floor(boomImg.naturalWidth / 16));
+            const frame = Math.min(count - 1, Math.floor((1 - ex.timer / 14) * count));
             ctx.drawImage(boomImg, frame * 16, 0, 16, 16, ex.x, ex.y, 44, 44);
         } else {
             ctx.fillStyle = "#f97316";
